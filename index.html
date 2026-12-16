@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roast My Startup Idea</title>
+<meta name="claude:search" content="A joke page where you type a startup idea and get a funny roast and a score out of 10. Dark blue design with a yellow score stamp. Similar to a startup pitch roaster or fake investor feedback toy.">
+<meta name="theme-color" content="#17193a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔥</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #17193a;
+    --paper: #f6f4ff;
+    --coral: #ff4d5e;
+    --sun: #ffd23f;
+    --mute: #a9acd6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 18px 64px;
+  }
+  main { width: 100%; max-width: 640px; }
+  h1 {
+    font-size: clamp(2.6rem, 11vw, 4.6rem);
+    line-height: .95;
+    letter-spacing: -.03em;
+    font-weight: 800;
+    margin: 12px 0 14px;
+  }
+  h1 span { color: var(--coral); }
+  .sub { color: var(--mute); font-size: 1.05rem; margin: 0 0 26px; max-width: 46ch; }
+  textarea {
+    width: 100%;
+    min-height: 120px;
+    resize: vertical;
+    border: 3px solid var(--paper);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--paper);
+    font: inherit;
+    font-size: 1.15rem;
+    padding: 16px;
+  }
+  textarea::placeholder { color: var(--mute); }
+  textarea:focus-visible, button:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  button {
+    font: inherit;
+    font-weight: 800;
+    font-size: 1.05rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 14px 26px;
+    cursor: pointer;
+    background: var(--coral);
+    color: #fff;
+    transition: transform .12s;
+  }
+  button:active { transform: scale(.96); }
+  button.ghost { background: transparent; color: var(--paper); border: 2px solid var(--mute); }
+  #result { margin-top: 34px; display: none; }
+  #result.show { display: block; }
+  .card {
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 26px 22px 22px;
+    position: relative;
+  }
+  .idea { color: #6b6e9a; font-size: .95rem; margin: 0 0 14px; overflow-wrap: anywhere; }
+  .roast { font-size: 1.2rem; line-height: 1.5; margin: 0 0 14px; }
+  .verdict { font-weight: 800; font-size: 1.05rem; margin: 0; }
+  .stamp {
+    position: absolute;
+    top: -26px;
+    right: 14px;
+    width: 96px; height: 96px;
+    border-radius: 50%;
+    background: var(--sun);
+    color: var(--ink);
+    border: 4px solid var(--ink);
+    display: grid;
+    place-content: center;
+    text-align: center;
+    transform: rotate(10deg);
+    font-weight: 800;
+    line-height: 1;
+  }
+  .stamp b { font-size: 2.3rem; }
+  .stamp small { font-size: .7rem; font-weight: 400; }
+  .show .stamp { animation: slam .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes slam { from { transform: rotate(-20deg) scale(2.4); opacity: 0; } to { transform: rotate(10deg) scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .show .stamp { animation: none; } button { transition: none; } }
+  .hint { color: var(--mute); font-size: .85rem; margin-top: 30px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Roast my <span>startup idea</span></h1>
+  <p class="sub">Describe your idea in a sentence or two. Get a score out of 10 and zero mercy.</p>
+
+  <textarea id="idea" maxlength="280" placeholder="e.g. Uber for dog walking, but with AI and a subscription"></textarea>
+  <div class="row">
+    <button id="go">Roast it</button>
+    <button id="rand" class="ghost">Surprise me</button>
+  </div>
+
+  <section id="result" aria-live="polite">
+    <div class="card">
+      <div class="stamp"><b id="score">0</b><small>out of 10</small></div>
+      <p class="idea" id="echo"></p>
+      <p class="roast" id="roast"></p>
+      <p class="verdict" id="verdict"></p>
+    </div>
+    <div class="row">
+      <button id="again">Roast again</button>
+      <button id="copy" class="ghost">Copy roast</button>
+    </div>
+  </section>
+
+  <p class="hint">For entertainment only. No real investors were harmed.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // [pattern, roast line, penalty]
+  var RULES = [
+    [/\bai\b|artificial intelligence|gpt|machine learning/i, "Adding “AI” to the name is not a moat. It is a sticker.", 1],
+    [/blockchain|crypto|nft|web3|token/i, "Ah, blockchain. Bold of you to bring a 2021 solution to a 2026 problem.", 2],
+    [/uber for|airbnb for|tinder for|netflix for|spotify for/i, "“X for Y” is what you say when you have a template but no idea.", 1],
+    [/\bapp\b/i, "Another app. People already have 80 and use four.", 0],
+    [/subscription|monthly|per month/i, "A subscription for this? Your customers are already cancelling in their heads.", 1],
+    [/social network|social media|community/i, "A social network with zero users is just a very lonely website.", 1],
+    [/dog|cat|pet/i, "Pets are a great market. Sadly your customer is the owner, who is broke and buying kibble in bulk.", 0],
+    [/marketplace|platform/i, "A marketplace needs buyers and sellers. You have a landing page and a dream.", 1],
+    [/food|delivery|meal|recipe/i, "Food delivery margins are so thin they are basically a rumor.", 1],
+    [/fitness|workout|gym|health/i, "Everyone will use it for the first nine days of January.", 0],
+    [/disrupt|revolution|game.?chang|synerg|leverage/i, "You said “disrupt” out loud. The room got quieter.", 1],
+    [/gen z|millennial|students?/i, "Your target market has no money and a strong opinion about free trials.", 0]
+  ];
+
+  var GENERIC = [
+    "I have seen this pitch before. It was on a napkin, and the napkin pivoted.",
+    "Your total addressable market is you, your mum, and one guy named Kevin.",
+    "This is less a startup and more a very expensive hobby with a logo.",
+    "The business model is “and then people pay.” Bold. Unfinished, but bold.",
+    "Somewhere a VC just yawned and they do not even know why.",
+    "Your competitor is a spreadsheet and the spreadsheet is winning."
+  ];
+
+  var VERDICTS = [
+    [3, "Dead on arrival. Pivot immediately."],
+    [5, "Mid. Show it to a friend before you quit your job."],
+    [7, "Not bad. The roast is the only thing holding it back."],
+    [10, "Okay fine, this could work. Annoying."]
+  ];
+
+  var SAMPLES = [
+    "Uber for dog walking, but with AI and a subscription",
+    "A social network for people who hate social networks",
+    "Blockchain-powered meal prep for Gen Z",
+    "An app that reminds you to drink water",
+    "Netflix for houseplants"
+  ];
+
+  function hash(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    return h;
+  }
+
+  function roastIt(text) {
+    var h = hash(text.toLowerCase());
+    var hits = [], penalty = 0;
+    RULES.forEach(function (r) {
+      if (r[0].test(text)) { hits.push(r[1]); penalty += r[2]; }
+    });
+    var lines = hits.slice(0, 2);
+    lines.push(GENERIC[h % GENERIC.length]);
+    var score = 3 + (h % 6) - penalty;           // 3..8 minus penalties
+    if (text.length > 60) score += 1;            // effort bonus
+    score = Math.max(1, Math.min(9, score));
+    var verdict = VERDICTS.filter(function (v) { return score <= v[0]; })[0][1];
+    return { score: score, roast: lines.join(" "), verdict: verdict };
+  }
+
+  function run() {
+    var text = $("idea").value.trim();
+    if (!text) { $("idea").focus(); return; }
+    var r = roastIt(text);
+    $("echo").textContent = "“" + text + "”";
+    $("score").textContent = r.score;
+    $("roast").textContent = r.roast;
+    $("verdict").textContent = r.verdict;
+    var box = $("result");
+    box.classList.remove("show");
+    void box.offsetWidth; // restart the stamp animation
+    box.classList.add("show");
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  $("go").addEventListener("click", run);
+  $("again").addEventListener("click", run);
+  $("rand").addEventListener("click", function () {
+    $("idea").value = SAMPLES[Math.floor(Math.random() * SAMPLES.length)];
+    run();
+  });
+  $("idea").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(); }
+  });
+  $("copy").addEventListener("click", function () {
+    var t = $("score").textContent + "/10 – " + $("echo").textContent + "\n" + $("roast").textContent + "\n" + $("verdict").textContent;
+    try {
+      navigator.clipboard.writeText(t).then(function () { $("copy").textContent = "Copied"; });
+    } catch (e) { $("copy").textContent = "Copy failed"; }
+    setTimeout(function () { $("copy").textContent = "Copy roast"; }, 1500);
+  });
+})();
+</script>
+</body>
+</html>
